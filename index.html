@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Closet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: #f7f6f3;
+      color: #1a1a1a;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    #login-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 80vh;
+      gap: 1.5rem;
+    }
+
+    #login-screen .logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-size: 48px;
+      letter-spacing: 0.06em;
+    }
+
+    #login-screen p { font-size: 13px; color: #888; letter-spacing: 0.04em; }
+
+    .sign-in-btn {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      padding: 10px 24px;
+      border: 0.5px solid #bbb;
+      border-radius: 100px;
+      background: #1a1a1a;
+      color: #f7f6f3;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: opacity 0.15s;
+    }
+
+    .sign-in-btn:hover { opacity: 0.8; }
+
+    #app { display: none; }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 0.5px solid #d0cec8;
+    }
+
+    .logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-size: 36px;
+      letter-spacing: 0.06em;
+    }
+
+    .sub { font-size: 11px; color: #888; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px; }
+
+    .header-right { display: flex; gap: 8px; align-items: center; }
+
+    .avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 0.5px solid #d0cec8; }
+
+    .sort-row { display: flex; gap: 6px; }
+
+    .pill {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border: 0.5px solid #bbb;
+      border-radius: 100px;
+      background: transparent;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .pill:hover, .pill.on { background: #1a1a1a; color: #f7f6f3; border-color: #1a1a1a; }
+
+    .stats { display: flex; gap: 1.5rem; margin-bottom: 1.25rem; }
+    .stat { font-size: 12px; color: #888; }
+    .stat b { font-weight: 500; color: #1a1a1a; margin-right: 3px; }
+
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.5rem; }
+
+    .card { cursor: pointer; }
+    .card:hover .thumb { transform: scale(1.02); }
+
+    .thumb {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: #edecea;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      border: 0.5px solid #d8d6d0;
+      overflow: hidden;
+      transition: transform 0.2s;
+    }
+
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .brand { font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; color: #888; margin-top: 8px; }
+
+    .name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 16px;
+      color: #1a1a1a;
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .row { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+    .price { font-size: 11px; color: #888; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; border: 0.5px solid #bbb; }
+
+    .scanning {
+      text-align: center;
+      padding: 4rem 0;
+      color: #888;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="login-screen">
+    <div class="logo">My Closet</div>
+    <p>Sign in to scan your inbox and build your wardrobe</p>
+    <button class="sign-in-btn" onclick="startLogin()">Sign in with Google</button>
+  </div>
+
+  <div id="app">
+    <div class="header">
+      <div>
+        <div class="logo">My Closet</div>
+        <div class="sub" id="sub">—</div>
+      </div>
+      <div class="header-right">
+        <img id="avatar" class="avatar" src="" alt="avatar" style="display:none" />
+        <div class="sort-row">
+          <button class="pill" onclick="sortBy('price')">Price</button>
+          <button class="pill" onclick="sortBy('date')">Recent</button>
+        </div>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <script>
+    var CLIENT_ID = '250898728825-av1sn8onet42c1mqu07nq8ra99cgkou8.apps.googleusercontent.com';
+    var SCOPES = 'https://www.googleapis.com/auth/gmail.readonly profile email';
+
+    var cmap = {
+      black:'#1c1c1c', white:'#f0f0f0', grey:'#9a9a9a', gray:'#9a9a9a',
+      navy:'#1c2744', blue:'#3b6fd4', red:'#c0392b', green:'#2d7a4f',
+      brown:'#6b4226', tan:'#c9a97e', beige:'#d4c5a9', cream:'#ece7dc',
+      pink:'#e88fa0', purple:'#7c4dae', orange:'#e07b39', khaki:'#bfaf8a',
+      sand:'#d4b896', camel:'#c19a6b', charcoal:'#3c3c3c', olive:'#7a8c3a'
+    };
+
+    var icons = {
+      outerwear:'🧥', tops:'👕', bottoms:'👖', footwear:'👟',
+      accessories:'🧤', denim:'👖', knitwear:'🧶', dresses:'👗', bags:'👜'
+    };
+
+    var raw = [];
+    var data = [];
+    var active = 'All';
+
+    function startLogin() {
+      var authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' +
+        'client_id=' + CLIENT_ID +
+        '&redirect_uri=' + encodeURIComponent('http://127.0.0.1:5500') +
+        '&response_type=token' +
+        '&scope=' + encodeURIComponent(SCOPES) +
+        '&prompt=consent';
+      window.location.href = authUrl;
+    }
+
+    function getAccessTokenFromUrl() {
+      var hash = window.location.hash.substring(1);
+      var params = {};
+      hash.split('&').forEach(function(part) {
+        var pair = part.split('=');
+        params[decodeURIComponent(pair[0])] = decodeURIComponent(pair[1] || '');
+      });
+      return params['access_token'] || null;
+    }
+
+    function showScanning() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      document.getElementById('grid').innerHTML = '<div class="scanning">Scanning your inbox…</div>';
+      document.getElementById('sub').textContent = 'scanning inbox';
+    }
+
+    function loadWithToken(token) {
+      showScanning();
+
+      // get user profile for avatar
+      fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(profile) {
+        var av = document.getElementById('avatar');
+        av.src = profile.picture;
+        av.style.display = 'block';
+      });
+
+      // send token to Flask backend to scan Gmail
+      fetch('http://127.0.0.1:5000/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ access_token: token })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(result) {
+        if (result.items) {
+          raw = result.items;
+          data = [].concat(raw);
+          renderFilters();
+          render();
+        }
+      })
+      .catch(function(err) {
+        document.getElementById('grid').innerHTML = '<div class="scanning">Could not connect to server. Is server.py running?</div>';
+        console.error(err);
+      });
+    }
+
+    function cats() {
+      return ['All'].concat([...new Set(raw.map(function(i) { return i.category; }))]);
+    }
+
+    function render() {
+      var list = active === 'All' ? data : data.filter(function(i) { return i.category === active; });
+      var total = raw.reduce(function(s, i) { return s + i.price; }, 0);
+
+      document.getElementById('sub').textContent = raw.length + ' pieces in your wardrobe';
+      document.getElementById('stats').innerHTML =
+        '<div class="stat"><b>' + raw.length + '</b>pieces</div>' +
+        '<div class="stat"><b>$' + total.toLocaleString() + '</b>total value</div>' +
+        '<div class="stat"><b>' + [...new Set(raw.map(function(i) { return i.brand; }))].length + '</b>brands</div>';
+
+      document.getElementById('grid').innerHTML = list.map(function(item) {
+        var c = cmap[(item.color || '').toLowerCase()] || '#ccc';
+        var ic = icons[(item.category || '').toLowerCase()] || '👔';
+        var img = item.image_url
+          ? '<img src="' + item.image_url + '" alt="' + item.name + '" onerror="this.parentElement.innerHTML=\'' + ic + '\'">'
+          : ic;
+        return '<div class="card">' +
+          '<div class="thumb">' + img + '</div>' +
+          '<div class="brand">' + item.brand + '</div>' +
+          '<div class="name">' + item.name + '</div>' +
+          '<div class="row"><span class="price">$' + item.price + '</span>' +
+          '<span class="dot" style="background:' + c + '" title="' + item.color + '"></span></div>' +
+          '</div>';
+      }).join('');
+    }
+
+    function renderFilters() {
+      document.getElementById('filters').innerHTML = cats().map(function(c) {
+        return '<button class="pill' + (c === active ? ' on' : '') + '" onclick="setFilter(\'' + c + '\')">' + c + '</button>';
+      }).join('');
+    }
+
+    function setFilter(c) { active = c; renderFilters(); render(); }
+
+    function sortBy(k) {
+      if (k === 'price') data.sort(function(a, b) { return b.price - a.price; });
+      if (k === 'date')  data.sort(function(a, b) { return new Date(b.purchase_date) - new Date(a.purchase_date); });
+      render();
+    }
+
+    // on page load, check if we're returning from Google OAuth
+    var accessToken = getAccessTokenFromUrl();
+    if (accessToken) {
+      loadWithToken(accessToken);
+    }
+  </script>
+
+</body>
+</html>
