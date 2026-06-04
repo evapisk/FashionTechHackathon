@@ -1,0 +1,23 @@
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+web/node_modules/
+
+# Build output
+dist/
+web/dist/
+
+# Local database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs / scratch
+*.log
+.DS_Store
+probe-output.json

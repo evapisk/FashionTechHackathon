@@ -9,10 +9,14 @@
  * ingestion source ('gmail' today); `items` is the normalized closet. JSON
  * columns are stored as TEXT (JSON.stringify) — query them with json_extract().
  */
+import "dotenv/config";
 import { DatabaseSync } from "node:sqlite";
-import { env } from "./env.js";
 
-export const db = new DatabaseSync(env.dbPath);
+// Read DB_PATH directly (default ./closet.db) so the data layer has NO
+// dependency on the API-key env validation — seeding/reads work without keys.
+const dbPath = process.env.DB_PATH?.trim() || "closet.db";
+
+export const db = new DatabaseSync(dbPath);
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS source_records (
