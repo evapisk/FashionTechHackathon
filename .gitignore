@@ -7,6 +7,14 @@
 node_modules/
 web/node_modules/
 
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Eval datasets (downloaded manually)
+data/
+
 # Build output
 dist/
 web/dist/

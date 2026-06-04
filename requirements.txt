@@ -1,0 +1,10 @@
+# Recommendation service (recsys/). Deliberately light — no torch/tensorflow.
+# Image embeddings go through a hosted multimodal API (see recsys/embed.py).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+httpx>=0.27
+sqlite-vec>=0.1.9          # vector storage + cosine kNN inside the existing SQLite db
+numpy>=1.26                # taste-vector math (mean / k-means centroids)
+pillow>=10.0               # decode uploaded images for embedding
+python-dotenv>=1.0
+python-multipart>=0.0.9    # file uploads for POST /embed
