@@ -147,6 +147,7 @@
     <div class="logo">My Closet</div>
     <p>Sign in to scan your inbox and build your wardrobe</p>
     <button class="sign-in-btn" onclick="startLogin()">Sign in with Google</button>
+    <button class="sign-in-btn" onclick="loadDemo()" style="margin-top:12px;background:transparent;border:1px solid #888;color:#888">View demo closet</button>
   </div>
 
   <div id="app">
@@ -249,6 +250,25 @@
         document.getElementById('grid').innerHTML = '<div class="scanning">Could not connect to server. Is server.py running?</div>';
         console.error(err);
       });
+    }
+
+    // Demo mode: render seeded closet data with no Google sign-in or server.
+    function loadDemo() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      document.getElementById('grid').innerHTML = '<div class="scanning">Loading demo closet…</div>';
+      fetch('seed/closet-demo.json')
+        .then(function(r) { return r.json(); })
+        .then(function(items) {
+          raw = items;
+          data = [].concat(raw);
+          renderFilters();
+          render();
+        })
+        .catch(function(err) {
+          document.getElementById('grid').innerHTML = '<div class="scanning">Could not load seed/closet-demo.json. Serve this page over http (not file://).</div>';
+          console.error(err);
+        });
     }
 
     function cats() {

@@ -1,0 +1,182 @@
+[
+  {
+    "id": "1",
+    "brand": "Uniqlo",
+    "name": "Supima Cotton Crew Neck T-Shirt",
+    "category": "top",
+    "color": "white",
+    "price": 14.9,
+    "image_url": "https://picsum.photos/seed/uniqlo-supima-cotton-crew-neck-t-shirt/400/500",
+    "purchase_date": "2024-09-14"
+  },
+  {
+    "id": "2",
+    "brand": "Uniqlo",
+    "name": "Slim Fit Chino Pants",
+    "category": "bottom",
+    "color": "khaki",
+    "price": 39.9,
+    "image_url": "https://picsum.photos/seed/uniqlo-slim-fit-chino-pants/400/500",
+    "purchase_date": "2024-09-14"
+  },
+  {
+    "id": "3",
+    "brand": "Levi's",
+    "name": "501 Original Fit Jeans",
+    "category": "bottom",
+    "color": "indigo",
+    "price": 98,
+    "image_url": "https://picsum.photos/seed/levi-s-501-original-fit-jeans/400/500",
+    "purchase_date": "2024-07-02"
+  },
+  {
+    "id": "4",
+    "brand": "Nike",
+    "name": "Air Force 1 '07",
+    "category": "shoes",
+    "color": "white",
+    "price": 115,
+    "image_url": "https://picsum.photos/seed/nike-air-force-1-07/400/500",
+    "purchase_date": "2025-01-20"
+  },
+  {
+    "id": "5",
+    "brand": "Nike",
+    "name": "Sportswear Club Fleece Hoodie",
+    "category": "outerwear",
+    "color": "heather grey",
+    "price": 60,
+    "image_url": "https://picsum.photos/seed/nike-sportswear-club-fleece-hoodie/400/500",
+    "purchase_date": "2025-01-20"
+  },
+  {
+    "id": "6",
+    "brand": "COS",
+    "name": "Oversized Wool Coat",
+    "category": "outerwear",
+    "color": "camel",
+    "price": 250,
+    "image_url": "https://picsum.photos/seed/cos-oversized-wool-coat/400/500",
+    "purchase_date": "2024-11-08"
+  },
+  {
+    "id": "7",
+    "brand": "COS",
+    "name": "Merino Roll-Neck Sweater",
+    "category": "top",
+    "color": "charcoal",
+    "price": 89,
+    "image_url": "https://picsum.photos/seed/cos-merino-roll-neck-sweater/400/500",
+    "purchase_date": "2024-11-08"
+  },
+  {
+    "id": "8",
+    "brand": "Aritzia",
+    "name": "Effortless Pant",
+    "category": "bottom",
+    "color": "black",
+    "price": 128,
+    "image_url": "https://picsum.photos/seed/aritzia-effortless-pant/400/500",
+    "purchase_date": "2025-03-11"
+  },
+  {
+    "id": "9",
+    "brand": "Aritzia",
+    "name": "Contour Longsleeve Top",
+    "category": "top",
+    "color": "white",
+    "price": 38,
+    "image_url": "https://picsum.photos/seed/aritzia-contour-longsleeve-top/400/500",
+    "purchase_date": "2025-03-11"
+  },
+  {
+    "id": "10",
+    "brand": "Madewell",
+    "name": "Tiered Midi Dress",
+    "category": "dress",
+    "color": "navy",
+    "price": 138,
+    "image_url": "https://picsum.photos/seed/madewell-tiered-midi-dress/400/500",
+    "purchase_date": "2024-05-19"
+  },
+  {
+    "id": "11",
+    "brand": "Patagonia",
+    "name": "Better Sweater Fleece Jacket",
+    "category": "outerwear",
+    "color": "forest green",
+    "price": 159,
+    "image_url": "https://picsum.photos/seed/patagonia-better-sweater-fleece-jacket/400/500",
+    "purchase_date": "2024-12-02"
+  },
+  {
+    "id": "12",
+    "brand": "New Balance",
+    "name": "574 Core Sneaker",
+    "category": "shoes",
+    "color": "grey",
+    "price": 89.99,
+    "image_url": "https://picsum.photos/seed/new-balance-574-core-sneaker/400/500",
+    "purchase_date": "2025-02-27"
+  },
+  {
+    "id": "13",
+    "brand": "Everlane",
+    "name": "The Way-High Drape Pant",
+    "category": "bottom",
+    "color": "toffee",
+    "price": 98,
+    "image_url": "https://picsum.photos/seed/everlane-the-way-high-drape-pant/400/500",
+    "purchase_date": "2024-10-21"
+  },
+  {
+    "id": "14",
+    "brand": "Everlane",
+    "name": "The Organic Cotton Crew",
+    "category": "top",
+    "color": "bone",
+    "price": 30,
+    "image_url": "https://picsum.photos/seed/everlane-the-organic-cotton-crew/400/500",
+    "purchase_date": "2024-10-21"
+  },
+  {
+    "id": "15",
+    "brand": "Everlane",
+    "name": "The Day Loafer",
+    "category": "shoes",
+    "color": "black",
+    "price": 168,
+    "image_url": "https://picsum.photos/seed/everlane-the-day-loafer/400/500",
+    "purchase_date": "2024-10-21"
+  },
+  {
+    "id": "16",
+    "brand": "Zara",
+    "name": "Striped Poplin Shirt",
+    "category": "top",
+    "color": "blue",
+    "price": 49.9,
+    "image_url": "https://picsum.photos/seed/zara-striped-poplin-shirt/400/500",
+    "purchase_date": "2025-04-06"
+  },
+  {
+    "id": "17",
+    "brand": "Zara",
+    "name": "Pleated Mini Skirt",
+    "category": "bottom",
+    "color": "black",
+    "price": 45.9,
+    "image_url": "https://picsum.photos/seed/zara-pleated-mini-skirt/400/500",
+    "purchase_date": "2025-04-06"
+  },
+  {
+    "id": "18",
+    "brand": "Zara",
+    "name": "Faux Leather Crossbody Bag",
+    "category": "accessory",
+    "color": "cognac",
+    "price": 39.9,
+    "image_url": "https://picsum.photos/seed/zara-faux-leather-crossbody-bag/400/500",
+    "purchase_date": "2025-04-06"
+  }
+]

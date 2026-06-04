@@ -6,10 +6,7 @@
  *   - Returns ONLY apparel items; non-apparel emails yield [].
  *   - Never throws on bad model output — malformed JSON returns [].
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { env } from "../lib/env.js";
-
-const anthropic = new Anthropic({ apiKey: env.anthropic.apiKey });
 
 export interface ExtractedItem {
   brand: string | null;
@@ -66,31 +63,33 @@ export async function extractItems(emailBody: string): Promise<ExtractedItem[]> 
 
   let responseText: string;
   try {
-    const message = await anthropic.messages.create({
-      model: env.anthropic.model,
-      max_tokens: 2048,
-      system: [
-        {
-          type: "text",
-          text: SYSTEM_PROMPT,
-          // Static prompt → cache it to cut cost across the batch of emails.
-          cache_control: { type: "ephemeral" },
-        },
-      ],
-      messages: [
-        {
-          role: "user",
-          content: `Email body:\n\n${emailBody}`,
-        },
-      ],
+    const res = await fetch(`${env.openrouter.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.openrouter.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: env.openrouter.model,
+        max_tokens: env.openrouter.maxTokens,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: `Email body:\n\n${emailBody}` },
+        ],
+      }),
     });
 
-    responseText = message.content
-      .filter((block): block is Anthropic.TextBlock => block.type === "text")
-      .map((block) => block.text)
-      .join("");
+    if (!res.ok) {
+      console.error(`  ! OpenRouter request failed: ${res.status} ${await res.text()}`);
+      return [];
+    }
+
+    const data = (await res.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    responseText = data.choices?.[0]?.message?.content ?? "";
   } catch (err) {
-    console.error("  ! Anthropic request failed:", err);
+    console.error("  ! OpenRouter request failed:", err);
     return [];
   }
 
