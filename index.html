@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My Closet</title>
+  <title>ClosetDNA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet" />
   <style>
@@ -17,40 +17,189 @@
       padding: 2rem;
     }
 
-    #login-screen {
+    /* ── Intro overlay ── */
+    #intro {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+    }
+
+    .half {
+      position: absolute;
+      width: 50%;
+      height: 100%;
+      background: #f7f6f3;
+      transition: transform 1s cubic-bezier(0.76, 0, 0.24, 1);
+    }
+
+    #half-top { left: 0; }
+    #half-bottom { right: 0; }
+
+    #intro.open #half-top    { transform: translateX(-100%); }
+    #intro.open #half-bottom { transform: translateX(100%); }
+
+    #intro-center {
+      position: absolute;
+      inset: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 80vh;
-      gap: 1.5rem;
+      gap: 3rem;
+      z-index: 101;
+      transition: opacity 0.35s ease;
     }
 
-    #login-screen .logo {
+    #intro.open #intro-center { opacity: 0; pointer-events: none; }
+
+    .intro-logo {
       font-family: 'Cormorant Garamond', serif;
       font-weight: 300;
-      font-size: 48px;
+      font-size: 72px;
       letter-spacing: 0.06em;
+      line-height: 1;
     }
 
-    #login-screen p { font-size: 13px; color: #888; letter-spacing: 0.04em; }
+    .letter {
+      display: inline-block;
+      will-change: transform, opacity;
+      transition: transform 1.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.2s ease;
+    }
 
-    .sign-in-btn {
+    #enter-btn {
       font-family: 'DM Sans', sans-serif;
-      font-size: 13px;
-      padding: 10px 24px;
-      border: 0.5px solid #bbb;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 13px 36px;
+      border: 0.5px solid #1a1a1a;
       border-radius: 100px;
       background: #1a1a1a;
       color: #f7f6f3;
       cursor: pointer;
-      letter-spacing: 0.04em;
-      transition: opacity 0.15s;
+      opacity: 0;
+      transform: scale(0.7);
+      transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1), background 0.15s;
     }
 
-    .sign-in-btn:hover { opacity: 0.8; }
+    #enter-btn.visible { opacity: 1; transform: scale(1); }
+    #enter-btn:hover { background: #333; }
 
-    #app { display: none; }
+    /* App sits behind intro, zooms in as halves split */
+    #app {
+      transform: scale(1.06);
+      filter: blur(6px);
+      transition: transform 1s cubic-bezier(0.76, 0, 0.24, 1), filter 1s ease;
+    }
+
+    #app.revealed { transform: scale(1); filter: blur(0); }
+
+    /* ── Item modal ── */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 20, 20, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #modal-overlay.open { opacity: 1; pointer-events: all; }
+
+    #modal {
+      background: #f7f6f3;
+      border-radius: 16px;
+      width: min(88vw, 780px);
+      max-height: 88vh;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+      transform: scale(0.9);
+      transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1);
+      position: relative;
+    }
+
+    #modal-overlay.open #modal { transform: scale(1); }
+
+    #modal-img-wrap {
+      overflow: hidden;
+      cursor: zoom-in;
+      background: #edecea;
+    }
+
+    #modal-img-wrap.zoomed { cursor: zoom-out; }
+
+    #modal-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    #modal-img-wrap.zoomed #modal-img { transform: scale(1.6); }
+
+    #modal-details {
+      padding: 2.5rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      overflow-y: auto;
+    }
+
+    #modal-brand {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #888;
+    }
+
+    #modal-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 30px;
+      font-weight: 300;
+      color: #1a1a1a;
+      margin-bottom: 1.2rem;
+      text-transform: capitalize;
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 0;
+      border-bottom: 0.5px solid #e0ded8;
+      font-size: 12px;
+    }
+
+    .detail-row:last-child { border-bottom: none; }
+    .detail-label { color: #888; letter-spacing: 0.06em; text-transform: uppercase; font-size: 10px; }
+    .detail-val { color: #1a1a1a; font-weight: 400; }
+
+    .color-dots { display: flex; gap: 4px; }
+    .color-dot { width: 10px; height: 10px; border-radius: 50%; border: 0.5px solid rgba(0,0,0,0.12); }
+
+    #modal-close {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: #888;
+      line-height: 1;
+      z-index: 10;
+      transition: color 0.15s;
+    }
+
+    #modal-close:hover { color: #1a1a1a; }
 
     .header {
       display: flex;
@@ -143,25 +292,25 @@
 </head>
 <body>
 
-  <div id="login-screen">
-    <div class="logo">My Closet</div>
-    <p>Sign in to scan your inbox and build your wardrobe</p>
-    <button class="sign-in-btn" onclick="startLogin()">Sign in with Google</button>
+  <div id="intro">
+    <div class="half" id="half-top"></div>
+    <div class="half" id="half-bottom"></div>
+    <div id="intro-center">
+      <div class="intro-logo" id="logo-letters">
+        <span class="letter">C</span><span class="letter">l</span><span class="letter">o</span><span class="letter">s</span><span class="letter">e</span><span class="letter">t</span><span class="letter">D</span><span class="letter">N</span><span class="letter">A</span>
+      </div>
+      <button id="enter-btn" onclick="enterCloset()">Enter your closet</button>
+    </div>
   </div>
 
   <div id="app">
     <div class="header">
       <div>
-        <div class="logo">My Closet</div>
+        <div class="logo">ClosetDNA</div>
         <div class="sub" id="sub">—</div>
       </div>
       <div class="header-right">
         <img id="avatar" class="avatar" src="" alt="avatar" style="display:none" />
-        <div class="sort-row">
-          <button class="pill" onclick="sortBy('price')">Price</button>
-          <button class="pill" onclick="sortBy('date')">Recent</button>
-          <button class="pill" id="reload-btn" onclick="reloadCloset()" title="Re-scan your inbox">↻ Reload</button>
-        </div>
       </div>
     </div>
     <div class="stats" id="stats"></div>
@@ -169,7 +318,64 @@
     <div class="grid" id="grid"></div>
   </div>
 
+  <div id="modal-overlay" onclick="handleOverlayClick(event)">
+    <div id="modal">
+      <button id="modal-close" onclick="closeModal()">&#x2715;</button>
+      <div id="modal-img-wrap" onclick="toggleZoom(event)">
+        <img id="modal-img" src="" alt="" />
+      </div>
+      <div id="modal-details">
+        <div id="modal-brand"></div>
+        <div id="modal-name"></div>
+        <div class="detail-row"><span class="detail-label">Size</span><span class="detail-val" id="d-size"></span></div>
+        <div class="detail-row"><span class="detail-label">Material</span><span class="detail-val" id="d-material"></span></div>
+        <div class="detail-row"><span class="detail-label">Color</span><span class="detail-val color-dots" id="d-colors"></span></div>
+        <div class="detail-row" id="d-pattern-row"><span class="detail-label">Pattern</span><span class="detail-val" id="d-pattern"></span></div>
+        <div class="detail-row"><span class="detail-label">Price</span><span class="detail-val" id="d-price"></span></div>
+        <div class="detail-row"><span class="detail-label">Purchased</span><span class="detail-val" id="d-date"></span></div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    // ── Intro animation ──
+    (function() {
+      var letters = document.querySelectorAll('.letter');
+
+      // alternate letters from top and bottom
+      letters.forEach(function(el, i) {
+        var fromTop = i % 2 === 0;
+        var ry = fromTop ? -window.innerHeight * 1.3 : window.innerHeight * 1.3;
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(' + ry + 'px)';
+      });
+
+      // fly letters home, staggered
+      requestAnimationFrame(function() {
+        requestAnimationFrame(function() {
+          letters.forEach(function(el, i) {
+            setTimeout(function() {
+              el.style.transform = 'translateY(0)';
+              el.style.opacity = '1';
+            }, i * 80);
+          });
+
+          // grow in the button after letters land
+          var lastDelay = (letters.length - 1) * 80 + 900;
+          setTimeout(function() {
+            document.getElementById('enter-btn').classList.add('visible');
+          }, lastDelay);
+        });
+      });
+    })();
+
+    function enterCloset() {
+      var intro = document.getElementById('intro');
+      intro.classList.add('open');
+      document.getElementById('app').classList.add('revealed');
+      setTimeout(function() { intro.style.display = 'none'; }, 1100);
+    }
+
     var CLIENT_ID = '250898728825-av1sn8onet42c1mqu07nq8ra99cgkou8.apps.googleusercontent.com';
     var SCOPES = 'https://www.googleapis.com/auth/gmail.readonly profile email';
 
@@ -178,18 +384,62 @@
       navy:'#1c2744', blue:'#3b6fd4', red:'#c0392b', green:'#2d7a4f',
       brown:'#6b4226', tan:'#c9a97e', beige:'#d4c5a9', cream:'#ece7dc',
       pink:'#e88fa0', purple:'#7c4dae', orange:'#e07b39', khaki:'#bfaf8a',
-      sand:'#d4b896', camel:'#c19a6b', charcoal:'#3c3c3c', olive:'#7a8c3a'
+      sand:'#d4b896', camel:'#c19a6b', charcoal:'#3c3c3c', olive:'#7a8c3a',
+      indigo:'#3d4b8c', 'heather grey':'#a0a0a0', 'forest green':'#2d6a3f',
+      toffee:'#a0693a', bone:'#e8ddd0', cognac:'#9b4d20', 'heather gray':'#a0a0a0'
     };
 
     var icons = {
-      outerwear:'🧥', tops:'👕', bottoms:'👖', footwear:'👟',
-      accessories:'🧤', denim:'👖', knitwear:'🧶', dresses:'👗', bags:'👜'
+      top:'👕', bottom:'👖', shoes:'👟', outerwear:'🧥',
+      dress:'👗', accessory:'👜', bag:'👜'
     };
 
     var raw = [];
     var data = [];
     var active = 'All';
-    var currentToken = null;   // kept so "Reload" can re-run the scan
+    var currentToken = null;
+    var itemsById = {};
+
+    function openModal(id) {
+      var item = itemsById[id];
+      if (!item) return;
+      document.getElementById('modal-img').src = item.image_url || '';
+      document.getElementById('modal-img').alt = item.subcategory || '';
+      document.getElementById('modal-brand').textContent = item.brand || '';
+      document.getElementById('modal-name').textContent = item.subcategory || '';
+      document.getElementById('d-size').textContent = item.size || '—';
+      document.getElementById('d-material').textContent = item.material || '—';
+      document.getElementById('d-price').textContent = item.price ? '$' + item.price : '—';
+      document.getElementById('d-date').textContent = item.purchase_date || '—';
+      var patRow = document.getElementById('d-pattern-row');
+      if (item.pattern) {
+        document.getElementById('d-pattern').textContent = item.pattern;
+        patRow.style.display = '';
+      } else {
+        patRow.style.display = 'none';
+      }
+      document.getElementById('d-colors').innerHTML = (item.colors || []).map(function(col) {
+        return '<span class="color-dot" style="background:' + (cmap[col.toLowerCase()] || '#ccc') + '" title="' + col + '"></span>';
+      }).join('');
+      document.getElementById('modal-img-wrap').classList.remove('zoomed');
+      document.getElementById('modal-overlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    function handleOverlayClick(e) {
+      if (e.target === document.getElementById('modal-overlay')) closeModal();
+    }
+
+    function toggleZoom(e) {
+      e.stopPropagation();
+      document.getElementById('modal-img-wrap').classList.toggle('zoomed');
+    }
+>>>>>>> 85b168e (Rebuild UI for ClosetDNA with animated intro and item modal)
 
     function startLogin() {
       var authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' +
@@ -234,7 +484,6 @@
         av.style.display = 'block';
       });
 
-      // send token to Flask backend to scan Gmail (proxied by Vite -> :5000)
       fetch('/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -286,26 +535,31 @@
 
     function render() {
       var list = active === 'All' ? data : data.filter(function(i) { return i.category === active; });
-      var total = raw.reduce(function(s, i) { return s + i.price; }, 0);
+      var brandCount = new Set(raw.map(function(i) { return i.brand; })).size;
+      var catCount = new Set(raw.map(function(i) { return i.category; })).size;
 
       document.getElementById('sub').textContent = raw.length + ' pieces in your wardrobe';
       document.getElementById('stats').innerHTML =
         '<div class="stat"><b>' + raw.length + '</b>pieces</div>' +
-        '<div class="stat"><b>$' + total.toLocaleString() + '</b>total value</div>' +
-        '<div class="stat"><b>' + [...new Set(raw.map(function(i) { return i.brand; }))].length + '</b>brands</div>';
+        '<div class="stat"><b>' + brandCount + '</b>brands</div>' +
+        '<div class="stat"><b>' + catCount + '</b>categories</div>';
 
       document.getElementById('grid').innerHTML = list.map(function(item) {
-        var c = cmap[(item.color || '').toLowerCase()] || '#ccc';
+        var color = (item.colors && item.colors[0]) ? item.colors[0] : '';
         var ic = icons[(item.category || '').toLowerCase()] || '👔';
+        var label = item.subcategory || item.category || '';
         var img = item.image_url
-          ? '<img src="' + item.image_url + '" alt="' + item.name + '" onerror="this.parentElement.innerHTML=\'' + ic + '\'">'
+          ? '<img src="' + item.image_url + '" alt="' + label + '" onerror="this.parentElement.innerHTML=\'' + ic + '\'">'
           : ic;
-        return '<div class="card">' +
+        var allColors = (item.colors || []).map(function(col) {
+          return '<span class="dot" style="background:' + (cmap[col.toLowerCase()] || '#ccc') + '" title="' + col + '"></span>';
+        }).join('');
+        return '<div class="card" onclick="openModal(\'' + item.id + '\')">' +
           '<div class="thumb">' + img + '</div>' +
           '<div class="brand">' + item.brand + '</div>' +
-          '<div class="name">' + item.name + '</div>' +
-          '<div class="row"><span class="price">$' + item.price + '</span>' +
-          '<span class="dot" style="background:' + c + '" title="' + item.color + '"></span></div>' +
+          '<div class="name">' + label + '</div>' +
+          '<div class="row"><span class="price">' + (item.size || '') + '</span>' +
+          '<span style="display:flex;gap:3px">' + allColors + '</span></div>' +
           '</div>';
       }).join('');
     }
@@ -319,16 +573,29 @@
     function setFilter(c) { active = c; renderFilters(); render(); }
 
     function sortBy(k) {
-      if (k === 'price') data.sort(function(a, b) { return b.price - a.price; });
-      if (k === 'date')  data.sort(function(a, b) { return new Date(b.purchase_date) - new Date(a.purchase_date); });
+      if (k === 'brand') data.sort(function(a, b) { return (a.brand || '').localeCompare(b.brand || ''); });
+      if (k === 'formality') {
+        var order = { 'casual': 0, 'smart casual': 1, 'business': 2 };
+        data.sort(function(a, b) {
+          return (order[a.formality] ?? 0) - (order[b.formality] ?? 0);
+        });
+      }
       render();
     }
 
-    // on page load, check if we're returning from Google OAuth
-    var accessToken = getAccessTokenFromUrl();
-    if (accessToken) {
-      loadWithToken(accessToken);
-    }
+    // Load sample data — app renders behind intro overlay on page load
+    fetch('./seed/items.json')
+      .then(function(r) { return r.json(); })
+      .then(function(items) {
+        raw = items;
+        items.forEach(function(item) { itemsById[item.id] = item; });
+        data = [].concat(raw);
+        renderFilters();
+        render();
+      })
+      .catch(function(err) {
+        console.error('Could not load items.json:', err);
+      });
   </script>
 
 </body>
