@@ -16,10 +16,10 @@ load_dotenv()
 app = Flask(__name__)
 
 # ---- Config (from .env) -----------------------------------------------------
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
-OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-sonnet-4").strip()
-OPENROUTER_BASE = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip()
-LLM_MAX_TOKENS = int(os.getenv("OPENROUTER_MAX_TOKENS", "1024"))
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+OPENAI_BASE = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1024"))
 # How many order emails to scan / how many to run through the LLM. Each LLM call
 # costs OpenRouter credits, so keep this modest unless you've topped up.
 SCAN_MAX_EMAILS = int(os.getenv("SCAN_MAX_EMAILS", "25"))
@@ -106,18 +106,18 @@ def _slice_json_array(text):
 def llm_extract(subject, body):
     """Ask OpenRouter for a structured list of apparel items. Returns [] on any
     failure so the caller can fall back."""
-    if not OPENROUTER_API_KEY:
+    if not OPENAI_API_KEY:
         return []
     content = f"Subject: {subject}\n\nEmail body:\n\n{body[:6000]}"
     try:
         res = requests.post(
-            f"{OPENROUTER_BASE}/chat/completions",
+            f"{OPENAI_BASE}/chat/completions",
             headers={
-                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                "Authorization": f"Bearer {OPENAI_API_KEY}",
                 "Content-Type": "application/json",
             },
             json={
-                "model": OPENROUTER_MODEL,
+                "model": OPENAI_MODEL,
                 "max_tokens": LLM_MAX_TOKENS,
                 "messages": [
                     {"role": "system", "content": SYSTEM_PROMPT},
@@ -243,7 +243,7 @@ def scan():
             "meta": {
                 "emails_scanned": len(messages),
                 "items_found": len(items),
-                "llm_used": OPENROUTER_API_KEY != "" and used_llm > 0,
+                "llm_used": OPENAI_API_KEY != "" and used_llm > 0,
                 "emails_via_llm": used_llm,
             },
         }))
