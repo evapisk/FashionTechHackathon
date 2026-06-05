@@ -7,7 +7,6 @@
   "scripts": {
     "probe": "tsx scripts/probe.ts",
     "ingest": "tsx src/ingest/run.ts",
-    "seed": "tsx scripts/seed.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
