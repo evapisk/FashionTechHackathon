@@ -160,6 +160,7 @@
         <div class="sort-row">
           <button class="pill" onclick="sortBy('price')">Price</button>
           <button class="pill" onclick="sortBy('date')">Recent</button>
+          <button class="pill" id="reload-btn" onclick="reloadCloset()" title="Re-scan your inbox">↻ Reload</button>
         </div>
       </div>
     </div>
@@ -188,6 +189,7 @@
     var raw = [];
     var data = [];
     var active = 'All';
+    var currentToken = null;   // kept so "Reload" can re-run the scan
 
     function startLogin() {
       var authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' +
@@ -217,6 +219,8 @@
     }
 
     function loadWithToken(token) {
+      currentToken = token;
+      setReloadBusy(true);
       showScanning();
 
       // get user profile for avatar
@@ -230,8 +234,8 @@
         av.style.display = 'block';
       });
 
-      // send token to Flask backend to scan Gmail
-      fetch('http://127.0.0.1:5000/scan', {
+      // send token to Flask backend to scan Gmail (proxied by Vite -> :5000)
+      fetch('/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ access_token: token })
@@ -243,12 +247,30 @@
           data = [].concat(raw);
           renderFilters();
           render();
+        } else if (result.error) {
+          document.getElementById('grid').innerHTML = '<div class="scanning">Scan failed: ' + result.error + '</div>';
         }
+        setReloadBusy(false);
       })
       .catch(function(err) {
         document.getElementById('grid').innerHTML = '<div class="scanning">Could not connect to server. Is server.py running?</div>';
         console.error(err);
+        setReloadBusy(false);
       });
+    }
+
+    // Re-run the entire ingestion (re-scan the inbox) with the stored token.
+    function reloadCloset() {
+      if (!currentToken) { startLogin(); return; }   // token gone -> sign in again
+      loadWithToken(currentToken);
+    }
+
+    function setReloadBusy(busy) {
+      var btn = document.getElementById('reload-btn');
+      if (!btn) return;
+      btn.disabled = busy;
+      btn.textContent = busy ? '↻ Reloading…' : '↻ Reload';
+      btn.style.opacity = busy ? '0.5' : '1';
     }
 
     function cats() {

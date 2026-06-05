@@ -94,4 +94,5 @@ def scan():
         return corsify(jsonify({"error": str(e)}))
 
 if __name__ == "__main__":
-    app.run(port=5000, debug=True)
+    # Port 5001, not 5000: macOS AirPlay Receiver squats on 5000.
+    app.run(port=5001, debug=True)
