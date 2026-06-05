@@ -3,6 +3,7 @@ import re
 import json
 import html
 import base64
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -22,10 +23,21 @@ OPENAI_BASE = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1024"))
 # How many order emails to scan / how many to run through the LLM. Each LLM call
 # costs OpenRouter credits, so keep this modest unless you've topped up.
-SCAN_MAX_EMAILS = int(os.getenv("SCAN_MAX_EMAILS", "25"))
+SCAN_MAX_EMAILS = int(os.getenv("SCAN_MAX_EMAILS", "100"))
 # Concurrent LLM extraction calls. Each email is one request; running them in
-# parallel turns a ~25x sequential wait into a few fast waves.
-SCAN_CONCURRENCY = int(os.getenv("SCAN_CONCURRENCY", "8"))
+# parallel turns a long sequential wait into a few fast waves.
+SCAN_CONCURRENCY = int(os.getenv("SCAN_CONCURRENCY", "12"))
+
+# Composio (server-side Gmail access via a pre-connected account). Preferred
+# over the browser's Google token because it doesn't expire mid-session.
+COMPOSIO_API_KEY = os.getenv("COMPOSIO_API_KEY", "").strip()
+COMPOSIO_USER_ID = os.getenv("COMPOSIO_USER_ID", "").strip()
+COMPOSIO_CONNECTED_ACCOUNT_ID = os.getenv("COMPOSIO_CONNECTED_ACCOUNT_ID", "").strip()
+COMPOSIO_BASE = os.getenv("COMPOSIO_BASE_URL", "https://backend.composio.dev").strip()
+GMAIL_TOOL_VERSION = os.getenv("GMAIL_TOOL_VERSION", "20251111_00").strip()
+# Where to look. Default targets DRAFTS (where the test fashion emails live).
+# Set GMAIL_QUERY="category:purchases newer_than:2y" in .env to scan real orders.
+GMAIL_QUERY = os.getenv("GMAIL_QUERY", "in:drafts").strip()
 
 # Same extraction contract the TS pipeline uses (src/ingest/extract.ts).
 SYSTEM_PROMPT = """You extract apparel purchases from order-confirmation emails.
@@ -185,6 +197,172 @@ def normalize(raw, idx, date):
     }
 
 
+# ---- Email fetching ---------------------------------------------------------
+_tls = threading.local()
+
+
+def _google_service(access_token):
+    """One Gmail client per worker thread (httplib2 isn't thread-safe to share).
+    Rebuilds if the token changed since last use."""
+    if getattr(_tls, "token", None) != access_token:
+        _tls.token = access_token
+        _tls.service = build(
+            "gmail", "v1",
+            credentials=Credentials(token=access_token),
+            cache_discovery=False,
+        )
+    return _tls.service
+
+
+def _header(payload, name):
+    for h in payload.get("headers", []) or []:
+        if h.get("name", "").lower() == name.lower():
+            return h.get("value", "")
+    return ""
+
+
+PER_PAGE = 50  # Composio's GMAIL_FETCH_EMAILS hard cap per request.
+
+
+def _composio_page(query, count, page_token):
+    args = {"query": query, "max_results": count}
+    if page_token:
+        # Pass under both likely arg names; the API ignores the one it doesn't use.
+        args["page_token"] = page_token
+        args["pageToken"] = page_token
+    res = requests.post(
+        f"{COMPOSIO_BASE}/api/v3/tools/execute/GMAIL_FETCH_EMAILS",
+        headers={"x-api-key": COMPOSIO_API_KEY, "Content-Type": "application/json"},
+        json={
+            "user_id": COMPOSIO_USER_ID,
+            "connected_account_id": COMPOSIO_CONNECTED_ACCOUNT_ID,
+            "version": GMAIL_TOOL_VERSION,
+            "arguments": args,
+        },
+        timeout=90,
+    )
+    if not res.ok:
+        print(f"  ! Composio {res.status_code}: {res.text[:200]}")
+        return [], None
+    data = res.json().get("data") or {}
+    return (data.get("messages") or [], data.get("nextPageToken"))
+
+
+def _email_from_message(m):
+    gp = m.get("payload", {}) or {}
+    # messageText is often raw HTML -> strip it; payload parts are cleanest.
+    body = get_body(gp)
+    if not body:
+        mt = (m.get("messageText") or "").strip()
+        body = strip_html(mt) if "<" in mt else mt
+    if not body:
+        body = (m.get("preview", {}) or {}).get("body", "")
+    return {
+        "subject": m.get("subject") or _header(gp, "Subject"),
+        "date": _header(gp, "Date") or str(m.get("messageTimestamp", "")),
+        "body": body,
+    }
+
+
+def fetch_emails_composio(query, max_results):
+    """Fetch up to max_results emails, paginating past Composio's 50/page cap."""
+    emails = []
+    seen_ids = set()
+    page_token = None
+    while len(emails) < max_results:
+        want = min(PER_PAGE, max_results - len(emails))
+        messages, page_token = _composio_page(query, want, page_token)
+        # Stop if a page returns nothing new (covers a wrong page-token arg name).
+        new = [m for m in messages if m.get("messageId") not in seen_ids]
+        if not new:
+            break
+        for m in new:
+            seen_ids.add(m.get("messageId"))
+            emails.append(_email_from_message(m))
+        if not page_token:
+            break
+    return emails[:max_results]
+
+
+def fetch_drafts_google(access_token, max_results):
+    """Fetch DRAFT emails via the dedicated drafts API (in:drafts doesn't work
+    reliably through messages.list)."""
+    lister = _google_service(access_token)
+    resp = lister.users().drafts().list(
+        userId="me", maxResults=min(500, max_results)
+    ).execute()
+    drafts = resp.get("drafts", [])[:max_results]
+    print(f"  drafts.list -> {len(drafts)} drafts", flush=True)
+
+    def _one(d):
+        try:
+            full = _google_service(access_token).users().drafts().get(
+                userId="me", id=d["id"], format="full"
+            ).execute()
+        except Exception as e:
+            print("  ! draft fetch failed:", e, flush=True)
+            return None
+        gp = (full.get("message", {}) or {}).get("payload", {})
+        return {
+            "subject": _header(gp, "Subject"),
+            "date": _header(gp, "Date"),
+            "body": get_body(gp) or (full.get("message", {}) or {}).get("snippet", ""),
+        }
+
+    emails = []
+    with ThreadPoolExecutor(max_workers=SCAN_CONCURRENCY) as pool:
+        for e in pool.map(_one, drafts):
+            if e:
+                emails.append(e)
+    return emails
+
+
+def fetch_emails_google(access_token, max_results):
+    """Fetch via a browser-supplied Google OAuth token. Paginates the id list
+    and fetches message bodies concurrently. Routes to drafts when asked."""
+    if "draft" in GMAIL_QUERY.lower():
+        return fetch_drafts_google(access_token, max_results)
+
+    lister = _google_service(access_token)
+
+    # 1) Collect message ids, paginating until we have max_results.
+    ids = []
+    page = None
+    while len(ids) < max_results:
+        resp = lister.users().messages().list(
+            userId="me", q=GMAIL_QUERY,
+            maxResults=min(500, max_results - len(ids)), pageToken=page,
+        ).execute()
+        ids += [m["id"] for m in resp.get("messages", [])]
+        page = resp.get("nextPageToken")
+        if not page:
+            break
+    ids = ids[:max_results]
+
+    # 2) Fetch each message body in parallel (own service per worker thread).
+    def _one(mid):
+        try:
+            full = _google_service(access_token).users().messages().get(
+                userId="me", id=mid, format="full"
+            ).execute()
+        except Exception as e:
+            print("  ! message fetch failed:", e)
+            return None
+        gp = full.get("payload", {})
+        return {
+            "subject": _header(gp, "Subject"),
+            "date": _header(gp, "Date"),
+            "body": get_body(gp) or full.get("snippet", ""),
+        }
+
+    emails = []
+    with ThreadPoolExecutor(max_workers=SCAN_CONCURRENCY) as pool:
+        for e in pool.map(_one, ids):
+            if e:
+                emails.append(e)
+    return emails
+
+
 # ---- Route ------------------------------------------------------------------
 @app.route("/scan", methods=["GET", "POST", "OPTIONS"])
 def scan():
@@ -193,56 +371,25 @@ def scan():
 
     data = request.get_json(silent=True) or {}
     access_token = data.get("access_token")
-    if not access_token:
-        return corsify(jsonify({"error": "No access token provided"}))
+
+    use_composio = bool(COMPOSIO_API_KEY and COMPOSIO_CONNECTED_ACCOUNT_ID)
+    if not use_composio and not access_token:
+        return corsify(jsonify({"error": "No Composio connection and no access token provided"}))
 
     try:
-        creds = Credentials(token=access_token)
-        service = build("gmail", "v1", credentials=creds)
+        # Google sign-in is the primary path (Composio keeps revoking). Composio
+        # is only a fallback when there's no browser token.
+        if access_token:
+            source = "google"
+            emails = fetch_emails_google(access_token, SCAN_MAX_EMAILS)
+            if not emails and use_composio:
+                source = "composio"
+                emails = fetch_emails_composio(GMAIL_QUERY, SCAN_MAX_EMAILS)
+        else:
+            source = "composio"
+            emails = fetch_emails_composio(GMAIL_QUERY, SCAN_MAX_EMAILS)
 
-        results = service.users().messages().list(
-            userId="me",
-            q=("(subject:(order OR receipt OR confirmation OR shipped OR purchase) "
-               "OR category:purchases) newer_than:2y"),
-            maxResults=SCAN_MAX_EMAILS,
-        ).execute()
-
-        messages = results.get("messages", [])
-
-        # 1) Fetch every full message in a single batched HTTP request (instead
-        #    of one round trip per email).
-        fetched = {}
-
-        def _collect(request_id, response, exception):
-            if exception is None:
-                fetched[request_id] = response
-
-        batch = service.new_batch_http_request(callback=_collect)
-        for n, msg in enumerate(messages):
-            batch.add(
-                service.users().messages().get(
-                    userId="me", id=msg["id"], format="full"
-                ),
-                request_id=str(n),
-            )
-        if messages:
-            batch.execute()
-
-        # 2) Prepare (subject, date, body) for each email, in original order.
-        emails = []
-        for n in range(len(messages)):
-            full = fetched.get(str(n))
-            if not full:
-                continue
-            payload = full.get("payload", {})
-            headers = {h["name"]: h["value"] for h in payload.get("headers", [])}
-            emails.append({
-                "subject": headers.get("Subject", ""),
-                "date": headers.get("Date", ""),
-                "body": get_body(payload) or full.get("snippet", ""),
-            })
-
-        # 3) Run the LLM extractions concurrently.
+        # Run the LLM extractions concurrently.
         def _extract(email):
             got = llm_extract(email["subject"], email["body"])
             return (email, got, bool(got))
@@ -268,10 +415,14 @@ def scan():
                     idx += 1
                     items.append(normalize(raw, idx, email["date"]))
 
+        print(f"[scan] source={source} fetched={len(emails)} "
+              f"llm_emails={used_llm} kept={len(items)} dropped={dropped}", flush=True)
+
         return corsify(jsonify({
             "items": items,
             "meta": {
-                "emails_scanned": len(messages),
+                "source": source,
+                "emails_scanned": len(emails),
                 "items_found": len(items),
                 "dropped_non_fashion_or_dupe": dropped,
                 "llm_used": OPENAI_API_KEY != "" and used_llm > 0,
@@ -280,7 +431,7 @@ def scan():
         }))
 
     except Exception as e:
-        print("Error:", e)
+        print("Error:", e, flush=True)
         return corsify(jsonify({"error": str(e)}))
 
 
