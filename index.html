@@ -311,6 +311,8 @@
       </div>
       <div class="header-right">
         <img id="avatar" class="avatar" src="" alt="avatar" style="display:none" />
+        <button class="pill" id="signin-btn" onclick="startLogin()">Sign in with Google</button>
+        <button class="pill" id="reload-btn" onclick="reloadCloset()" style="display:none">↻ Reload</button>
       </div>
     </div>
     <div class="stats" id="stats"></div>
@@ -439,7 +441,6 @@
       e.stopPropagation();
       document.getElementById('modal-img-wrap').classList.toggle('zoomed');
     }
->>>>>>> 85b168e (Rebuild UI for ClosetDNA with animated intro and item modal)
 
     function startLogin() {
       var authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' +
@@ -462,14 +463,34 @@
     }
 
     function showScanning() {
-      document.getElementById('login-screen').style.display = 'none';
-      document.getElementById('app').style.display = 'block';
+      var intro = document.getElementById('intro');
+      if (intro) { intro.classList.add('open'); intro.style.display = 'none'; }
+      document.getElementById('app').classList.add('revealed');
       document.getElementById('grid').innerHTML = '<div class="scanning">Scanning your inbox…</div>';
       document.getElementById('sub').textContent = 'scanning inbox';
     }
 
+    // Map a flat /scan item onto the shape this UI renders (seed-style).
+    function toUiItem(it, i) {
+      return {
+        id: it.id || String(i),
+        brand: it.brand || 'Unknown',
+        category: it.category || 'other',
+        subcategory: it.name || it.subcategory || it.category || 'Item',
+        colors: it.colors || (it.color ? [it.color] : []),
+        material: it.material || '',
+        pattern: it.pattern || null,
+        size: it.size || '',
+        price: it.price || 0,
+        image_url: it.image_url || '',
+        purchase_date: it.purchase_date || ''
+      };
+    }
+
     function loadWithToken(token) {
       currentToken = token;
+      var si = document.getElementById('signin-btn'); if (si) si.style.display = 'none';
+      var rb = document.getElementById('reload-btn'); if (rb) rb.style.display = '';
       setReloadBusy(true);
       showScanning();
 
@@ -499,10 +520,15 @@
       })
       .then(function(result) {
         if (result.items) {
-          raw = result.items;
+          raw = result.items.map(toUiItem);
+          itemsById = {};
+          raw.forEach(function(it) { itemsById[it.id] = it; });
           data = [].concat(raw);
           renderFilters();
           render();
+          if (!raw.length) {
+            document.getElementById('grid').innerHTML = '<div class="scanning">No fashion items found in your emails.</div>';
+          }
         } else if (result.error) {
           document.getElementById('grid').innerHTML = '<div class="scanning">Scan failed: ' + result.error + '</div>';
         }
@@ -583,19 +609,28 @@
       render();
     }
 
-    // Load sample data — app renders behind intro overlay on page load
-    fetch('./seed/items.json')
-      .then(function(r) { return r.json(); })
-      .then(function(items) {
-        raw = items;
-        items.forEach(function(item) { itemsById[item.id] = item; });
-        data = [].concat(raw);
-        renderFilters();
-        render();
-      })
-      .catch(function(err) {
-        console.error('Could not load items.json:', err);
-      });
+    // On load: if returning from Google OAuth, scan straight away; otherwise
+    // show the sample seed data behind the intro overlay.
+    var _returnToken = getAccessTokenFromUrl();
+    if (_returnToken) {
+      var _intro = document.getElementById('intro');
+      if (_intro) _intro.style.display = 'none';
+      document.getElementById('app').classList.add('revealed');
+      loadWithToken(_returnToken);
+    } else {
+      fetch('./seed/items.json')
+        .then(function(r) { return r.json(); })
+        .then(function(items) {
+          raw = items;
+          items.forEach(function(item) { itemsById[item.id] = item; });
+          data = [].concat(raw);
+          renderFilters();
+          render();
+        })
+        .catch(function(err) {
+          console.error('Could not load items.json:', err);
+        });
+    }
   </script>
 
 </body>
