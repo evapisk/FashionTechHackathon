@@ -41,9 +41,14 @@ product in the email, with exactly these keys:
   - "image_url":   product image URL if present, else null
 
 Rules:
-- If the email contains NO apparel/footwear/accessory products (e.g. it is a
-  shipping update, electronics receipt, groceries, a newsletter), return [].
-- One array element per distinct product. Do not invent products or fields.
+- ONLY include wearable fashion: clothing, footwear, bags, and fashion
+  accessories (jewelry, belts, hats, scarves, sunglasses, watches).
+- EXCLUDE everything else: electronics, groceries, beauty/skincare/cosmetics,
+  home goods, books, supplements, gift cards, shipping, taxes, fees.
+- If the email is a shipping/delivery update, a newsletter, a promo, or has NO
+  fashion products, return [].
+- One array element per DISTINCT product. Never list the same product twice.
+- Do not invent products or fields.
 - Output the raw JSON array only - no prose, no markdown, no code fences."""
 
 
@@ -127,7 +132,7 @@ def llm_extract(subject, body):
             timeout=60,
         )
         if not res.ok:
-            print(f"  ! OpenRouter {res.status_code}: {res.text[:200]}")
+            print(f"  ! OpenAI {res.status_code}: {res.text[:200]}")
             return []
         text = res.json()["choices"][0]["message"]["content"]
         candidate = _slice_json_array(text) or text
@@ -138,14 +143,31 @@ def llm_extract(subject, body):
         return []
 
 
-def regex_fallback(subject, text):
-    """Crude single-item parse used when the LLM is unavailable."""
-    item = {"brand": None, "item": subject or "Order item",
-            "category": None, "color": None, "price": None, "image_url": None}
-    m = re.search(r"\$\s*([0-9]+(?:\.[0-9]{2})?)", text)
-    if m:
-        item["price"] = float(m.group(1))
-    return [item]
+# Categories/keywords that are NOT fashion - drop these even if the LLM slips.
+NON_FASHION = (
+    "electronic", "grocery", "groceries", "food", "home", "kitchen", "beauty",
+    "cosmetic", "skincare", "makeup", "fragrance", "book", "toy", "supplement",
+    "vitamin", "pharmacy", "furniture", "gift card", "giftcard", "appliance",
+    "pet", "tool", "stationery", "decor",
+)
+
+
+def is_fashion(raw):
+    """Keep only wearable fashion items; reject junk and non-apparel."""
+    name = (raw.get("item") or raw.get("name") or "").strip()
+    if not name:
+        return False
+    haystack = (name + " " + (raw.get("category") or "")).lower()
+    return not any(bad in haystack for bad in NON_FASHION)
+
+
+def dedup_key(raw):
+    """Identity for de-duplication: same brand+item+color = same product."""
+    brand = (raw.get("brand") or "").strip().lower()
+    name = (raw.get("item") or raw.get("name") or "").strip().lower()
+    color = (raw.get("color") or "").strip().lower()
+    name = re.sub(r"\s+", " ", name)
+    return (brand, name, color)
 
 
 def normalize(raw, idx, date):
@@ -226,15 +248,23 @@ def scan():
             return (email, got, bool(got))
 
         items = []
+        seen = set()
         idx = 0
         used_llm = 0
+        dropped = 0
         with ThreadPoolExecutor(max_workers=SCAN_CONCURRENCY) as pool:
             for email, extracted, ok in pool.map(_extract, emails):
                 if ok:
                     used_llm += 1
-                else:
-                    extracted = regex_fallback(email["subject"], email["body"])
                 for raw in extracted:
+                    if not is_fashion(raw):      # only clothing/fashion
+                        dropped += 1
+                        continue
+                    key = dedup_key(raw)
+                    if key in seen:              # no repeats
+                        dropped += 1
+                        continue
+                    seen.add(key)
                     idx += 1
                     items.append(normalize(raw, idx, email["date"]))
 
@@ -243,6 +273,7 @@ def scan():
             "meta": {
                 "emails_scanned": len(messages),
                 "items_found": len(items),
+                "dropped_non_fashion_or_dupe": dropped,
                 "llm_used": OPENAI_API_KEY != "" and used_llm > 0,
                 "emails_via_llm": used_llm,
             },
