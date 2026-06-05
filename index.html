@@ -201,6 +201,39 @@
 
     #modal-close:hover { color: #1a1a1a; }
 
+    /* ── "Goes with this" recommendations (recsys compatibility scorer) ── */
+    #modal-recs { margin-top: 1.25rem; border-top: 0.5px solid #e2e0da; padding-top: 1rem; }
+    .recs-title { font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; color: #888; margin-bottom: 10px; }
+    #recs-grid { display: flex; gap: 10px; overflow-x: auto; }
+    .rec-card { flex: 0 0 72px; cursor: pointer; }
+    .rec-thumb {
+      width: 72px; height: 90px; border-radius: 6px; background: #edecea;
+      border: 0.5px solid #d8d6d0; overflow: hidden; display: flex;
+      align-items: center; justify-content: center; font-size: 28px;
+      transition: transform 0.15s;
+    }
+    .rec-card:hover .rec-thumb { transform: scale(1.04); }
+    .rec-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .rec-brand { font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: #999; margin-top: 5px; text-align: center; }
+
+    .recs-btn {
+      margin-top: 1.25rem;
+      width: 100%;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 11px 18px;
+      border: 0.5px solid #1a1a1a;
+      border-radius: 100px;
+      background: #1a1a1a;
+      color: #f7f6f3;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .recs-btn:hover { opacity: 0.82; }
+    .recs-btn:disabled { opacity: 0.5; cursor: default; }
+
     .header {
       display: flex;
       justify-content: space-between;
@@ -335,6 +368,11 @@
         <div class="detail-row" id="d-pattern-row"><span class="detail-label">Pattern</span><span class="detail-val" id="d-pattern"></span></div>
         <div class="detail-row"><span class="detail-label">Price</span><span class="detail-val" id="d-price"></span></div>
         <div class="detail-row"><span class="detail-label">Purchased</span><span class="detail-val" id="d-date"></span></div>
+        <button id="recs-btn" class="recs-btn" onclick="loadRecs()">✦ Goes with this</button>
+        <div id="modal-recs" style="display:none">
+          <div class="recs-title">Outfit ideas</div>
+          <div id="recs-grid"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -401,12 +439,24 @@
     var active = 'All';
     var currentToken = null;
     var itemsById = {};
+    var currentModalId = null;
+
+    // Ignore placeholder/random stock images (e.g. picsum) -> fall back to icon.
+    function realImg(u) {
+      if (!u) return '';
+      if (u.indexOf('picsum') !== -1 || u.indexOf('placehold') !== -1) return '';
+      return u;
+    }
 
     function openModal(id) {
       var item = itemsById[id];
       if (!item) return;
-      document.getElementById('modal-img').src = item.image_url || '';
-      document.getElementById('modal-img').alt = item.subcategory || '';
+      var mi = realImg(item.image_url);
+      var wrap = document.getElementById('modal-img-wrap');
+      wrap.innerHTML = mi
+        ? '<img id="modal-img" src="' + mi + '" alt="' + (item.subcategory || '') + '">'
+        : '<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:96px;background:#edecea">' +
+            (icons[(item.category || '').toLowerCase()] || '👔') + '</div>';
       document.getElementById('modal-brand').textContent = item.brand || '';
       document.getElementById('modal-name').textContent = item.subcategory || '';
       document.getElementById('d-size').textContent = item.size || '—';
@@ -426,6 +476,46 @@
       document.getElementById('modal-img-wrap').classList.remove('zoomed');
       document.getElementById('modal-overlay').classList.add('open');
       document.body.style.overflow = 'hidden';
+      // Reset the recommendation button for this item (loads on click).
+      currentModalId = id;
+      var rb = document.getElementById('recs-btn');
+      rb.disabled = false;
+      rb.textContent = '✦ Goes with this';
+      document.getElementById('modal-recs').style.display = 'none';
+    }
+
+    // "Goes with this" — recsys compatibility scorer via the Flask backend.
+    // Triggered by the modal button; shows a busy state and surfaces failures.
+    function loadRecs() {
+      var itemId = currentModalId;
+      if (!itemId) return;
+      var box = document.getElementById('modal-recs');
+      var grid = document.getElementById('recs-grid');
+      var btn = document.getElementById('recs-btn');
+      btn.disabled = true;
+      btn.textContent = 'Finding matches…';
+      fetch('/recommend?mode=outfit&item_id=' + encodeURIComponent(itemId) + '&k=5')
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+          var recs = (res && res.results) || [];
+          btn.disabled = false;
+          btn.textContent = '✦ Goes with this';
+          if (!recs.length) { btn.textContent = 'No matches found'; return; }
+          grid.innerHTML = recs.map(function(it) {
+            var mi = realImg(it.image_url);
+            var thumb = mi
+              ? '<img src="' + mi + '" alt="">'
+              : (icons[(it.category || '').toLowerCase()] || '👔');
+            return '<div class="rec-card" onclick="openModal(\'' + it.id + '\')">' +
+              '<div class="rec-thumb">' + thumb + '</div>' +
+              '<div class="rec-brand">' + (it.brand || '') + '</div></div>';
+          }).join('');
+          box.style.display = '';
+        })
+        .catch(function() {
+          btn.disabled = false;
+          btn.textContent = 'Recs unavailable — is server.py running?';
+        });
     }
 
     function closeModal() {
@@ -583,8 +673,9 @@
         var color = (item.colors && item.colors[0]) ? item.colors[0] : '';
         var ic = icons[(item.category || '').toLowerCase()] || '👔';
         var label = item.subcategory || item.category || '';
-        var img = item.image_url
-          ? '<img src="' + item.image_url + '" alt="' + label + '" onerror="this.parentElement.innerHTML=\'' + ic + '\'">'
+        var ri = realImg(item.image_url);
+        var img = ri
+          ? '<img src="' + ri + '" alt="' + label + '" onerror="this.parentElement.innerHTML=\'' + ic + '\'">'
           : ic;
         var allColors = (item.colors || []).map(function(col) {
           return '<span class="dot" style="background:' + (cmap[col.toLowerCase()] || '#ccc') + '" title="' + col + '"></span>';
