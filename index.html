@@ -466,8 +466,11 @@
       var intro = document.getElementById('intro');
       if (intro) { intro.classList.add('open'); intro.style.display = 'none'; }
       document.getElementById('app').classList.add('revealed');
-      document.getElementById('grid').innerHTML = '<div class="scanning">Scanning your inbox…</div>';
-      document.getElementById('sub').textContent = 'scanning inbox';
+      document.getElementById('sub').textContent = 'scanning your emails…';
+      // Keep the existing (fake) closet visible while we scrape in the background.
+      if (!raw.length) {
+        document.getElementById('grid').innerHTML = '<div class="scanning">Scanning your emails…</div>';
+      }
     }
 
     // Map a flat /scan item onto the shape this UI renders (seed-style).
@@ -520,15 +523,21 @@
       })
       .then(function(result) {
         if (result.items) {
-          raw = result.items.map(toUiItem);
-          itemsById = {};
-          raw.forEach(function(it) { itemsById[it.id] = it; });
+          // Append scraped items onto the existing (fake) closet; don't replace.
+          var added = 0;
+          result.items.map(toUiItem).forEach(function(it) {
+            it.id = 'scan-' + it.id;            // avoid colliding with seed ids
+            if (!itemsById[it.id]) {
+              itemsById[it.id] = it;
+              raw.push(it);
+              added++;
+            }
+          });
           data = [].concat(raw);
           renderFilters();
           render();
-          if (!raw.length) {
-            document.getElementById('grid').innerHTML = '<div class="scanning">No fashion items found in your emails.</div>';
-          }
+          document.getElementById('sub').textContent =
+            raw.length + ' pieces · ' + added + ' scraped from email';
         } else if (result.error) {
           document.getElementById('grid').innerHTML = '<div class="scanning">Scan failed: ' + result.error + '</div>';
         }
@@ -609,28 +618,27 @@
       render();
     }
 
-    // On load: if returning from Google OAuth, scan straight away; otherwise
-    // show the sample seed data behind the intro overlay.
-    var _returnToken = getAccessTokenFromUrl();
-    if (_returnToken) {
-      var _intro = document.getElementById('intro');
-      if (_intro) _intro.style.display = 'none';
-      document.getElementById('app').classList.add('revealed');
-      loadWithToken(_returnToken);
-    } else {
-      fetch('./seed/items.json')
-        .then(function(r) { return r.json(); })
-        .then(function(items) {
-          raw = items;
-          items.forEach(function(item) { itemsById[item.id] = item; });
-          data = [].concat(raw);
-          renderFilters();
-          render();
-        })
-        .catch(function(err) {
-          console.error('Could not load items.json:', err);
-        });
-    }
+    // Always show the fake closet first; then, if returning from Google OAuth,
+    // scrape real emails and append whatever fashion items turn up.
+    fetch('./seed/items.json')
+      .then(function(r) { return r.json(); })
+      .then(function(items) {
+        raw = items.slice();
+        items.forEach(function(item) { itemsById[item.id] = item; });
+        data = [].concat(raw);
+        renderFilters();
+        render();
+      })
+      .catch(function(err) { console.error('Could not load items.json:', err); })
+      .then(function() {
+        var t = getAccessTokenFromUrl();
+        if (t) {
+          var _intro = document.getElementById('intro');
+          if (_intro) _intro.style.display = 'none';
+          document.getElementById('app').classList.add('revealed');
+          loadWithToken(t);
+        }
+      });
   </script>
 
 </body>

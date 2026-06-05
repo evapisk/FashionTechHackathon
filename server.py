@@ -35,9 +35,12 @@ COMPOSIO_USER_ID = os.getenv("COMPOSIO_USER_ID", "").strip()
 COMPOSIO_CONNECTED_ACCOUNT_ID = os.getenv("COMPOSIO_CONNECTED_ACCOUNT_ID", "").strip()
 COMPOSIO_BASE = os.getenv("COMPOSIO_BASE_URL", "https://backend.composio.dev").strip()
 GMAIL_TOOL_VERSION = os.getenv("GMAIL_TOOL_VERSION", "20251111_00").strip()
-# Where to look. Default targets DRAFTS (where the test fashion emails live).
-# Set GMAIL_QUERY="category:purchases newer_than:2y" in .env to scan real orders.
-GMAIL_QUERY = os.getenv("GMAIL_QUERY", "in:drafts").strip()
+# Inbox search for real orders (drafts are always scanned separately too).
+# Broad on purpose: the LLM + fashion filter drop anything non-apparel.
+GMAIL_QUERY = os.getenv(
+    "GMAIL_QUERY",
+    "category:purchases OR subject:(order OR receipt OR confirmation OR shipped) newer_than:2y",
+).strip()
 
 # Same extraction contract the TS pipeline uses (src/ingest/extract.ts).
 SYSTEM_PROMPT = """You extract apparel purchases from order-confirmation emails.
@@ -317,12 +320,8 @@ def fetch_drafts_google(access_token, max_results):
     return emails
 
 
-def fetch_emails_google(access_token, max_results):
-    """Fetch via a browser-supplied Google OAuth token. Paginates the id list
-    and fetches message bodies concurrently. Routes to drafts when asked."""
-    if "draft" in GMAIL_QUERY.lower():
-        return fetch_drafts_google(access_token, max_results)
-
+def fetch_messages_google(access_token, query, max_results):
+    """Fetch inbox/all messages matching a Gmail search query."""
     lister = _google_service(access_token)
 
     # 1) Collect message ids, paginating until we have max_results.
@@ -330,7 +329,7 @@ def fetch_emails_google(access_token, max_results):
     page = None
     while len(ids) < max_results:
         resp = lister.users().messages().list(
-            userId="me", q=GMAIL_QUERY,
+            userId="me", q=query,
             maxResults=min(500, max_results - len(ids)), pageToken=page,
         ).execute()
         ids += [m["id"] for m in resp.get("messages", [])]
@@ -338,6 +337,7 @@ def fetch_emails_google(access_token, max_results):
         if not page:
             break
     ids = ids[:max_results]
+    print(f"  messages.list ({query!r}) -> {len(ids)} messages", flush=True)
 
     # 2) Fetch each message body in parallel (own service per worker thread).
     def _one(mid):
@@ -346,7 +346,7 @@ def fetch_emails_google(access_token, max_results):
                 userId="me", id=mid, format="full"
             ).execute()
         except Exception as e:
-            print("  ! message fetch failed:", e)
+            print("  ! message fetch failed:", e, flush=True)
             return None
         gp = full.get("payload", {})
         return {
@@ -361,6 +361,23 @@ def fetch_emails_google(access_token, max_results):
             if e:
                 emails.append(e)
     return emails
+
+
+def fetch_emails_google(access_token, max_results):
+    """Scrape from ANY emails: drafts first (test data) then inbox messages
+    matching GMAIL_QUERY, combined up to max_results."""
+    emails = []
+    try:
+        emails += fetch_drafts_google(access_token, max_results)
+    except Exception as e:
+        print("  ! drafts fetch failed:", e, flush=True)
+    remaining = max_results - len(emails)
+    if remaining > 0:
+        try:
+            emails += fetch_messages_google(access_token, GMAIL_QUERY, remaining)
+        except Exception as e:
+            print("  ! messages fetch failed:", e, flush=True)
+    return emails[:max_results]
 
 
 # ---- Route ------------------------------------------------------------------
